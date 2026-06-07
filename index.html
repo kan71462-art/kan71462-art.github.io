@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>核心單字認知與檢測系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+        }
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col selection:bg-teal-500 selection:text-slate-900">
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-teal-500 rounded flex items-center justify-center font-bold text-slate-950">V</div>
+                <span class="text-lg font-bold tracking-wider text-teal-400">LEXICON PRO</span>
+            </div>
+            <nav class="flex space-x-1 sm:space-x-2 text-sm">
+                <button onclick="switchTab('dictionary')" id="tab-btn-dictionary" class="px-3 py-2 rounded-md font-medium transition duration-150 text-teal-400 bg-slate-800/80">詞彙總表</button>
+                <button onclick="switchTab('flashcard')" id="tab-btn-flashcard" class="px-3 py-2 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200">主動閃卡</button>
+                <button onclick="switchTab('quiz')" id="tab-btn-quiz" class="px-3 py-2 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200">多維選擇</button>
+                <button onclick="switchTab('spelling')" id="tab-btn-spelling" class="px-3 py-2 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200">拼寫強化</button>
+                <button onclick="switchTab('analytics')" id="tab-btn-analytics" class="px-3 py-2 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200">數據儀表</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <section id="global-filter" class="mb-8 p-4 bg-slate-800/50 rounded-xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">數據集與範疇管理</h2>
+                <p class="text-xs text-slate-500 mt-1">變更範圍將同步套用於所有練習與檢測模組</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="setWordRange(1, 100)" class="range-btn px-3 py-1.5 text-xs font-semibold rounded bg-teal-500 text-slate-950 hover:bg-teal-400 transition" data-range="1-100">全部 (1-100)</button>
+                <button onclick="setWordRange(1, 25)" class="range-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-range="1-25">基礎活動 (1-25)</button>
+                <button onclick="setWordRange(26, 50)" class="range-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-range="26-50">氣候地理 (26-50)</button>
+                <button onclick="setWordRange(51, 75)" class="range-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-range="51-75">社會空間 (51-75)</button>
+                <button onclick="setWordRange(76, 100)" class="range-btn px-3 py-1.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-range="76-100">職業生態 (76-100)</button>
+                <button onclick="setWordRange('wrong')" id="range-btn-wrong" class="px-3 py-1.5 text-xs font-semibold rounded bg-rose-950/50 text-rose-400 border border-rose-800/50 hover:bg-rose-900/50 transition hidden">錯題複習 (<span id="wrong-count-badge">0</span>)</button>
+            </div>
+        </section>
+
+        <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 pointer-events-none transition-all duration-300 bg-slate-800 border border-slate-700 text-slate-100 px-4 py-3 rounded-lg shadow-2xl flex items-center space-x-3">
+            <span id="toast-icon"></span>
+            <span id="toast-message" class="text-sm font-medium"></span>
+        </div>
+
+        <section id="tab-dictionary" class="tab-content block space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="relative flex-grow max-w-md">
+                    <input type="text" id="vocab-search" oninput="filterDictionary()" placeholder="搜尋英文單字或中文釋義..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                    <span class="absolute left-3.5 top-3 text-slate-500">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </span>
+                </div>
+                <div class="flex items-center space-x-4 text-xs text-slate-400">
+                    <div>已篩選: <span id="filtered-count" class="text-teal-400 font-semibold">100</span> / <span id="total-count">100</span></div>
+                    <button onclick="resetLearningProgress()" class="text-rose-400 hover:text-rose-300 font-semibold uppercase tracking-wider transition">重設所有數據</button>
+                </div>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/40">
+                <table class="min-w-full divide-y divide-slate-800 text-left">
+                    <thead class="bg-slate-900/50">
+                        <tr>
+                            <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider w-16">編號</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider w-40">單字 (English)</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider w-40">中文釋義 (Chinese)</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">情境例句 (Example Sentence)</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider w-24 text-right">掌握度</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dictionary-rows" class="divide-y divide-slate-800/60 bg-slate-900/20"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-flashcard" class="tab-content hidden max-w-xl mx-auto space-y-6">
+            <div class="flex items-center justify-between text-sm">
+                <span class="text-slate-400">進度: <span id="fc-current-idx">1</span> / <span id="fc-total-count">100</span></span>
+                <span class="text-slate-500">點擊卡片翻面 · 支援左右方向鍵</span>
+            </div>
+
+            <div onclick="flipCard()" class="perspective-1000 cursor-pointer select-none">
+                <div id="flashcard-inner" class="transform-style-3d transition-transform duration-500 h-80 w-full relative">
+                    <div class="backface-hidden absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl border border-slate-700/50 p-8 flex flex-col justify-between shadow-xl">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs font-bold text-teal-400 tracking-wider uppercase">Active Recall</span>
+                            <button onclick="speakCurrentWord(event)" class="p-2 hover:bg-slate-800 rounded-full transition text-slate-400 hover:text-slate-100">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                            </button>
+                        </div>
+                        <div class="text-center my-auto">
+                            <h2 id="fc-word" class="text-4xl font-extrabold tracking-tight text-white mb-2">camping</h2>
+                            <p id="fc-index" class="text-xs text-slate-500">No. 1</p>
+                        </div>
+                        <div class="text-center text-xs text-slate-400">點擊翻看中文與例句</div>
+                    </div>
+                    <div class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-slate-950 to-slate-900 rounded-2xl border border-slate-800 p-8 flex flex-col justify-between shadow-xl">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs font-bold text-slate-500 tracking-wider uppercase">Translation & Context</span>
+                            <span id="fc-back-word" class="text-sm font-semibold text-teal-500">camping</span>
+                        </div>
+                        <div class="text-center my-auto px-4">
+                            <h3 id="fc-translation" class="text-3xl font-bold text-white mb-6">露營</h3>
+                            <p id="fc-sentence" class="text-slate-300 text-sm italic leading-relaxed">"We go camping in the forest."</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button onclick="handleFlashcardFeedback(false, event)" class="py-2.5 rounded-lg border border-rose-800 bg-rose-950/20 text-rose-400 hover:bg-rose-950/40 text-xs font-semibold tracking-wider uppercase transition">需要複習 (No)</button>
+                            <button onclick="handleFlashcardFeedback(true, event)" class="py-2.5 rounded-lg border border-emerald-800 bg-emerald-950/20 text-emerald-400 hover:bg-emerald-950/40 text-xs font-semibold tracking-wider uppercase transition">已掌握 (Yes)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <button onclick="prevFlashcard()" class="p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <button onclick="shuffleFlashcards()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition">隨機重排</button>
+                <button onclick="nextFlashcard()" class="p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+        </section>
+
+        <section id="tab-quiz" class="tab-content hidden max-w-xl mx-auto space-y-6">
+            <div class="bg-slate-800/30 p-4 rounded-xl border border-slate-800 flex items-center justify-between text-sm">
+                <div>答對率: <span id="quiz-accuracy" class="text-teal-400 font-bold">100%</span></div>
+                <div>連續答對: <span id="quiz-streak" class="text-teal-400 font-bold">0</span> 題</div>
+                <div>題數: <span id="quiz-count">0</span></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-1 bg-slate-800">
+                    <div id="quiz-progress-bar" class="h-full bg-teal-500 w-0 transition-all duration-300"></div>
+                </div>
+                <div class="flex justify-between items-center mb-6">
+                    <span class="text-xs bg-slate-800 text-slate-400 px-2.5 py-1 rounded-full font-semibold">情境多選題</span>
+                    <button onclick="speakQuizWord()" class="p-2 hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-200">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    </button>
+                </div>
+                <div class="space-y-4 mb-8">
+                    <div class="p-4 bg-slate-950 rounded-xl border border-slate-800">
+                        <p id="quiz-sentence" class="text-slate-300 text-base leading-relaxed italic">"We have a _______ in the park."</p>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-xs text-slate-500 font-medium">請選出適合填入空格且對應下述中文的單字:</span>
+                        <h3 id="quiz-target-translation" class="text-2xl font-bold text-white mt-1">野餐</h3>
+                    </div>
+                </div>
+                <div id="quiz-options" class="grid grid-cols-1 gap-3"></div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="nextQuizQuestion()" id="quiz-next-btn" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold tracking-wider uppercase rounded-lg transition opacity-50 cursor-not-allowed" disabled>跳過 / 下一題</button>
+            </div>
+        </section>
+
+        <section id="tab-spelling" class="tab-content hidden max-w-xl mx-auto space-y-6">
+            <div class="bg-slate-800/30 p-4 rounded-xl border border-slate-800 flex items-center justify-between text-sm">
+                <div>拼寫嘗試: <span id="spelling-attempts" class="text-teal-400 font-bold">0</span></div>
+                <div>正確率: <span id="spelling-accuracy" class="text-teal-400 font-bold">100%</span></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs bg-slate-800 text-slate-400 px-2.5 py-1 rounded-full font-semibold">拼寫與編碼</span>
+                    <button onclick="speakSpellingWord()" class="p-2 hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-200">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    </button>
+                </div>
+                <div class="text-center py-4">
+                    <h3 id="spelling-translation" class="text-3xl font-extrabold text-white mb-2">露營</h3>
+                    <p id="spelling-cloze" class="text-slate-400 text-sm italic leading-relaxed">"We go <span class="text-teal-400 font-semibold underline underline-offset-4">_______</span> in the forest."</p>
+                </div>
+                <div class="space-y-4">
+                    <div id="spelling-letter-indicator" class="flex justify-center space-x-1"></div>
+                    <input type="text" id="spelling-input" autocomplete="off" onkeydown="handleSpellingKeydown(event)" placeholder="請輸入英文單字..." class="w-full bg-slate-950 border-2 border-slate-800 rounded-xl px-4 py-3.5 text-center text-lg font-bold tracking-widest uppercase focus:outline-none focus:border-teal-500 text-white placeholder:text-slate-700 placeholder:tracking-normal placeholder:font-medium">
+                </div>
+                <div id="spelling-feedback" class="text-center text-sm font-semibold h-5 transition-opacity duration-200 opacity-0"></div>
+                <div id="letter-scramble-pool" class="flex flex-wrap justify-center gap-2 pt-2"></div>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <button onclick="revealSpellingHint()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">獲取提示 (首尾字母)</button>
+                <button onclick="submitSpelling()" class="px-6 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold tracking-wider uppercase rounded-lg transition">送出答案 (Enter)</button>
+            </div>
+        </section>
+
+        <section id="tab-analytics" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                    <h4 class="text-xs font-medium uppercase text-slate-400 tracking-wider">總學習單字數</h4>
+                    <p class="text-3xl font-extrabold text-white mt-2" id="analytics-total-learned">0 <span class="text-xs text-slate-500">/ 100</span></p>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3">
+                        <div id="analytics-total-learned-bar" class="bg-teal-500 h-1.5 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                    <h4 class="text-xs font-medium uppercase text-slate-400 tracking-wider">完美掌握度 (★3)</h4>
+                    <p class="text-3xl font-extrabold text-emerald-400 mt-2" id="analytics-perfect">0</p>
+                    <p class="text-xs text-slate-500 mt-1">連續答對或標記為掌握</p>
+                </div>
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                    <h4 class="text-xs font-medium uppercase text-slate-400 tracking-wider">待加強錯詞</h4>
+                    <p class="text-3xl font-extrabold text-rose-400 mt-2" id="analytics-weak">0</p>
+                    <p class="text-xs text-slate-500 mt-1">目前需要頻繁複習的單字</p>
+                </div>
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                    <h4 class="text-xs font-medium uppercase text-slate-400 tracking-wider">系統執行效率</h4>
+                    <p class="text-3xl font-extrabold text-blue-400 mt-2">100%</p>
+                    <p class="text-xs text-slate-500 mt-1">本地記憶庫同步狀態：完成</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                    <h3 class="text-sm font-semibold uppercase text-slate-300 tracking-wider mb-4">掌握度階梯分布</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">等級 3 (完全掌握)</span>
+                                <span id="dist-level-3" class="text-emerald-400 font-semibold">0</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full">
+                                <div id="dist-level-3-bar" class="bg-emerald-500 h-2 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">等級 2 (大致熟悉)</span>
+                                <span id="dist-level-2" class="text-blue-400 font-semibold">0</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full">
+                                <div id="dist-level-2-bar" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">等級 1 (初步接觸)</span>
+                                <span id="dist-level-1" class="text-yellow-400 font-semibold">0</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full">
+                                <div id="dist-level-1-bar" class="bg-yellow-500 h-2 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">等級 0 (未開始/不熟悉)</span>
+                                <span id="dist-level-0" class="text-slate-500 font-semibold">100</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full">
+                                <div id="dist-level-0-bar" class="bg-slate-600 h-2 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl flex flex-col h-full">
+                    <h3 class="text-sm font-semibold uppercase text-slate-300 tracking-wider mb-4">最弱核心單字排行 (優先複習)</h3>
+                    <div class="flex-grow overflow-y-auto max-h-60 pr-2 space-y-2" id="analytics-weak-list">
+                        <div class="text-slate-500 text-xs text-center py-8">目前暫無答錯紀錄，持續保持！</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-4 text-center text-xs text-slate-500">
+        <div>Lexicon Interactive Cognition Training Framework • 100 Core Vocabularies</div>
+    </footer>
+
+    <script>
+        const rawVocabularyList = [
+            { id: 1, word: "camping", translation: "露營", sentence: "We go camping in the forest." },
+            { id: 2, word: "picnic", translation: "野餐", sentence: "We have a picnic in the park." },
+            { id: 3, word: "wedding", translation: "婚禮", sentence: "My aunt has a wedding today." },
+            { id: 4, word: "party", translation: "派對", sentence: "I go to a birthday party." },
+            { id: 5, word: "event", translation: "活動；事件", sentence: "The school event is fun." },
+            { id: 6, word: "holiday", translation: "假日", sentence: "Sunday is my holiday." },
+            { id: 7, word: "attend", translation: "參加；出席", sentence: "I attend the class on time." },
+            { id: 8, word: "gather", translation: "聚集", sentence: "We gather in the classroom." },
+            { id: 9, word: "meet", translation: "見面；遇見", sentence: "I meet my friend at school." },
+            { id: 10, word: "hill", translation: "小山", sentence: "The hill is not very high." },
+            { id: 11, word: "field", translation: "田野；場地", sentence: "The cows are in the field." },
+            { id: 12, word: "farmer", translation: "農夫", sentence: "The farmer grows rice." },
+            { id: 13, word: "pond", translation: "池塘", sentence: "There is a fish in the pond." },
+            { id: 14, word: "sheep", translation: "綿羊", sentence: "The sheep is white." },
+            { id: 15, word: "lamb", translation: "小羊", sentence: "The lamb follows its mother." },
+            { id: 16, word: "farmhouse", translation: "農舍", sentence: "The farmhouse is near the field." },
+            { id: 17, word: "barn", translation: "穀倉；畜舍", sentence: "The horse is in the barn." },
+            { id: 18, word: "tractor", translation: "拖拉機", sentence: "The farmer drives a tractor." },
+            { id: 19, word: "turkey", translation: "火雞", sentence: "We see a turkey on the farm." },
+            { id: 20, word: "rain", translation: "雨；下雨", sentence: "The rain is heavy today." },
+            { id: 21, word: "snow", translation: "雪；下雪", sentence: "I like to play in the snow." },
+            { id: 22, word: "wind", translation: "風", sentence: "The wind is strong." },
+            { id: 23, word: "fog", translation: "霧", sentence: "The fog is thick this morning." },
+            { id: 24, word: "cloud", translation: "雲", sentence: "The cloud is gray." },
+            { id: 25, word: "thunder", translation: "雷聲", sentence: "I hear thunder at night." },
+            { id: 26, word: "storm", translation: "暴風雨", sentence: "The storm is coming." },
+            { id: 27, word: "hail", translation: "冰雹", sentence: "Hail falls from the sky." },
+            { id: 28, word: "typhoon", translation: "颱風", sentence: "A typhoon is coming to Taiwan." },
+            { id: 29, word: "drizzle", translation: "毛毛雨", sentence: "There is drizzle outside." },
+            { id: 30, word: "warm", translation: "溫暖的", sentence: "The soup is warm." },
+            { id: 31, word: "cool", translation: "涼爽的", sentence: "The weather is cool today." },
+            { id: 32, word: "cold", translation: "寒冷的", sentence: "I feel cold in winter." },
+            { id: 33, word: "freezing", translation: "極冷的", sentence: "It is freezing outside." },
+            { id: 34, word: "sunny", translation: "晴朗的", sentence: "It is sunny today." },
+            { id: 35, word: "flood", translation: "洪水", sentence: "The flood covers the road." },
+            { id: 36, word: "breeze", translation: "微風", sentence: "A breeze blows my hair." },
+            { id: 37, word: "Swiss", translation: "瑞士的；瑞士人", sentence: "Swiss chocolate is famous." },
+            { id: 38, word: "Dutch", translation: "荷蘭的；荷蘭人", sentence: "My Dutch friend can speak English." },
+            { id: 39, word: "German", translation: "德國的；德國人；德文", sentence: "He is German." },
+            { id: 40, word: "French", translation: "法國的；法國人；法文", sentence: "She can speak French." },
+            { id: 41, word: "Polish", translation: "波蘭的；波蘭人；波蘭文", sentence: "He is Polish." },
+            { id: 42, word: "Spanish", translation: "西班牙的；西班牙人；西班牙文", sentence: "I learn Spanish at school." },
+            { id: 43, word: "Chinese", translation: "中文；中國的；華人的", sentence: "I can speak Chinese." },
+            { id: 44, word: "sky", translation: "天空", sentence: "The sky is blue." },
+            { id: 45, word: "rainbow", translation: "彩虹", sentence: "I see a rainbow after the rain." },
+            { id: 46, word: "river", translation: "河流", sentence: "The river is long." },
+            { id: 47, word: "forest", translation: "森林", sentence: "Many animals live in the forest." },
+            { id: 48, word: "waterfall", translation: "瀑布", sentence: "The waterfall is beautiful." },
+            { id: 49, word: "jungle", translation: "叢林", sentence: "Monkeys live in the jungle." },
+            { id: 50, word: "star", translation: "星星", sentence: "I see a star in the sky." },
+            { id: 51, word: "sea", translation: "海", sentence: "The sea is blue." },
+            { id: 52, word: "waves", translation: "海浪", sentence: "The waves are big today." },
+            { id: 53, word: "lake", translation: "湖", sentence: "We walk around the lake." },
+            { id: 54, word: "volcano", translation: "火山", sentence: "The volcano is very high." },
+            { id: 55, word: "valley", translation: "山谷", sentence: "The village is in the valley." },
+            { id: 56, word: "cliff", translation: "懸崖", sentence: "Do not stand near the cliff." },
+            { id: 57, word: "sand", translation: "沙子", sentence: "I play with sand at the beach. " },
+            { id: 58, word: "land", translation: "陸地；土地", sentence: "Birds can fly over the land." },
+            { id: 59, word: "bay", translation: "海灣", sentence: "The boat is in the bay." },
+            { id: 60, word: "soil", translation: "土壤", sentence: "Plants grow in the soil." },
+            { id: 61, word: "beach", translation: "海灘", sentence: "We go to the beach in summer." },
+            { id: 62, word: "school", translation: "學校", sentence: "I go to school every day." },
+            { id: 63, word: "house", translation: "房子", sentence: "My house is near the park." },
+            { id: 64, word: "library", translation: "圖書館", sentence: "I read books in the library." },
+            { id: 65, word: "church", translation: "教堂", sentence: "The church is very old." },
+            { id: 66, word: "temple", translation: "寺廟", sentence: "We visit the temple on Sunday." },
+            { id: 67, word: "hospital", translation: "醫院", sentence: "The doctor works in the hospital." },
+            { id: 68, text: "park", word: "park", translation: "公園", sentence: "Children play in the park." },
+            { id: 69, word: "harbor", translation: "港口", sentence: "Ships stay in the harbor." },
+            { id: 70, word: "gym", translation: "健身房；體育館", sentence: "We play basketball in the gym." },
+            { id: 71, word: "playground", translation: "遊樂場", sentence: "The playground is big." },
+            { id: 72, word: "zoo", translation: "動物園", sentence: "I see lions at the zoo." },
+            { id: 73, word: "bank", translation: "銀行", sentence: "My father goes to the bank." },
+            { id: 74, word: "bus stop", translation: "公車站", sentence: "I wait at the bus stop." },
+            { id: 75, word: "police station", translation: "警察局", sentence: "The police station is near my house." },
+            { id: 76, word: "post office", translation: "郵局", sentence: "I send a letter at the post office." },
+            { id: 77, word: "hotel", translation: "飯店；旅館", sentence: "We stay in a hotel." },
+            { id: 78, word: "stairs", translation: "樓梯", sentence: "I walk up the stairs." },
+            { id: 79, word: "hallway", translation: "走廊", sentence: "Students walk in the hallway." },
+            { id: 80, word: "roof", translation: "屋頂", sentence: "The cat is on the roof." },
+            { id: 81, word: "porch", translation: "門廊", sentence: "We sit on the porch." },
+            { id: 82, word: "yard", translation: "院子", sentence: "My dog runs in the yard." },
+            { id: 83, word: "actor", translation: "男演員；演員", sentence: "The actor is on TV." },
+            { id: 84, word: "baker", translation: "麵包師傅", sentence: "The baker makes bread." },
+            { id: 85, word: "barber", translation: "理髮師", sentence: "The barber cuts my hair." },
+            { id: 86, word: "clown", translation: "小丑", sentence: "The clown makes children laugh." },
+            { id: 87, word: "cook", translation: "廚師；煮飯", sentence: "The cook makes dinner." },
+            { id: 88, word: "dentist", translation: "牙醫", sentence: "I visit the dentist." },
+            { id: 89, word: "doctor", translation: "醫生", sentence: "The doctor helps sick people." },
+            { id: 90, word: "nurse", translation: "護理師", sentence: "The nurse takes care of patients." },
+            { id: 91, word: "pilot", translation: "飛行員", sentence: "The pilot flies the plane." },
+            { id: 92, word: "teacher", translation: "老師", sentence: "My teacher is kind." },
+            { id: 93, word: "server", translation: "服務生", sentence: "The server brings the food." },
+            { id: 94, word: "vet", translation: "獸醫", sentence: "The vet helps my dog." },
+            { id: 95, word: "grass", translation: "草", sentence: "The grass is green." },
+            { id: 96, word: "stick", translation: "樹枝；棍子", sentence: "The dog plays with a stick." },
+            { id: 97, word: "plant", translation: "植物；種植", sentence: "I water the plant every day." },
+            { id: 98, word: "stone", translation: "石頭", sentence: "I pick up a small stone." },
+            { id: 99, word: "bush", translation: "灌木叢", sentence: "A bird is in the bush." },
+            { id: 100, word: "tree", translation: "樹", sentence: "The tree is tall." }
+        ];
+
+        let state = {
+            currentTab: 'dictionary',
+            words: [],
+            allWords: [],
+            rangeStart: 1,
+            rangeEnd: 100,
+            rangeMode: 'all',
+            fcIndex: 0,
+            fcFlipped: false,
+            quizCurrent: null,
+            quizStats: { correct: 0, total: 0, streak: 0 },
+            quizAnswered: false,
+            spellingCurrent: null,
+            spellingStats: { correct: 0, total: 0 },
+            spellingHintLevel: 0,
+            masteryData: {}
+        };
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        const soundEffects = {
+            correct: () => { playTone(523.25, 'sine', 0.15); setTimeout(() => playTone(659.25, 'sine', 0.25), 80); },
+            wrong: () => { playTone(293.66, 'triangle', 0.2); setTimeout(() => playTone(220, 'triangle', 0.3), 100); },
+            click: () => playTone(800, 'sine', 0.05),
+            flip: () => playTone(400, 'triangle', 0.08)
+        };
+
+        function speakWordText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMasteryData();
+            state.allWords = [...rawVocabularyList];
+            applyRangeAndSync();
+            renderDictionary();
+            bindKeyboardShortcuts();
+        });
+
+        function loadMasteryData() {
+            const data = localStorage.getItem('lexicon_mastery_data');
+            if (data) {
+                state.masteryData = JSON.parse(data);
+            } else {
+                state.allWords = [...rawVocabularyList];
+                state.allWords.forEach(w => {
+                    state.masteryData[w.id] = { masteryLevel: 0, wrongCount: 0 };
+                });
+                saveMasteryData();
+            }
+        }
+
+        function saveMasteryData() {
+            localStorage.setItem('lexicon_mastery_data', JSON.stringify(state.masteryData));
+            updateAnalyticsUI();
+        }
+
+        function resetLearningProgress() {
+            if (confirm("確定要重設所有單字的學習記錄與掌握度等級嗎？此操作無法還原。")) {
+                state.allWords.forEach(w => {
+                    state.masteryData[w.id] = { masteryLevel: 0, wrongCount: 0 };
+                });
+                saveMasteryData();
+                applyRangeAndSync();
+                renderDictionary();
+                showToast("數據已成功初始化", "success");
+            }
+        }
+
+        function setWordRange(start, end) {
+            soundEffects.click();
+            const buttons = document.querySelectorAll('.range-btn');
+            buttons.forEach(btn => btn.classList.replace('bg-teal-500', 'bg-slate-800'));
+            buttons.forEach(btn => btn.classList.replace('text-slate-950', 'text-slate-300'));
+
+            if (start === 'wrong') {
+                state.rangeMode = 'wrong';
+            } else {
+                state.rangeMode = 'subset';
+                state.rangeStart = start;
+                state.rangeEnd = end;
+                const activeBtn = Array.from(buttons).find(btn => btn.getAttribute('data-range') === `${start}-${end}`);
+                if (activeBtn) {
+                    activeBtn.classList.replace('bg-slate-800', 'bg-teal-500');
+                    activeBtn.classList.replace('text-slate-300', 'text-slate-950');
+                }
+            }
+
+            applyRangeAndSync();
+            state.fcIndex = 0;
+            state.fcFlipped = false;
+            document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+            renderDictionary();
+            syncFlashcardUI();
+            generateQuizQuestion();
+            generateSpellingQuestion();
+            showToast(`資料集已切換 (${state.words.length} 個單字)`, "info");
+        }
+
+        function applyRangeAndSync() {
+            if (state.rangeMode === 'wrong') {
+                const wrongIds = Object.keys(state.masteryData).filter(id => state.masteryData[id].wrongCount > 0);
+                state.words = state.allWords.filter(w => wrongIds.includes(String(w.id)));
+            } else {
+                state.words = state.allWords.filter(w => w.id >= state.rangeStart && w.id <= state.rangeEnd);
+            }
+
+            const wrongCount = Object.values(state.masteryData).filter(item => item.wrongCount > 0).length;
+            const wrongBadge = document.getElementById('wrong-count-badge');
+            const wrongBtn = document.getElementById('range-btn-wrong');
+            if (wrongCount > 0) {
+                wrongBadge.innerText = wrongCount;
+                wrongBtn.classList.remove('hidden');
+            } else {
+                wrongBtn.classList.add('hidden');
+                if (state.rangeMode === 'wrong') {
+                    state.rangeMode = 'all';
+                    setWordRange(1, 100);
+                }
+            }
+        }
+
+        function switchTab(tabId) {
+            soundEffects.click();
+            state.currentTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.replace('block', 'hidden'));
+            document.getElementById(`tab-${tabId}`).classList.replace('hidden', 'block');
+
+            const navButtons = document.querySelectorAll('nav button');
+            navButtons.forEach(btn => {
+                if (btn.id === `tab-btn-${tabId}`) {
+                    btn.className = "px-3 py-2 rounded-md font-medium transition duration-150 text-teal-400 bg-slate-800/80";
+                } else {
+                    btn.className = "px-3 py-2 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200";
+                }
+            });
+
+            if (tabId === 'flashcard') syncFlashcardUI();
+            if (tabId === 'quiz') generateQuizQuestion();
+            if (tabId === 'spelling') generateSpellingQuestion();
+            if (tabId === 'analytics') updateAnalyticsUI();
+        }
+
+        function renderDictionary() {
+            const tbody = document.getElementById('dictionary-rows');
+            tbody.innerHTML = '';
+            state.words.forEach(w => {
+                const mastery = state.masteryData[w.id]?.masteryLevel || 0;
+                let badgeClass = "bg-slate-800 text-slate-400";
+                let badgeText = "未開始";
+                if (mastery === 1) { badgeClass = "bg-yellow-950/40 text-yellow-500 border border-yellow-900/30"; badgeText = "初學"; }
+                if (mastery === 2) { badgeClass = "bg-blue-950/40 text-blue-400 border border-blue-900/30"; badgeText = "熟悉"; }
+                if (mastery === 3) { badgeClass = "bg-emerald-950/40 text-emerald-400 border border-emerald-900/30"; badgeText = "掌握"; }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/20 transition duration-150";
+                tr.innerHTML = `
+                    <td class="px-6 py-4 text-xs font-mono text-slate-500">${w.id}</td>
+                    <td class="px-6 py-4 font-bold text-white tracking-wide">
+                        <div class="flex items-center space-x-2">
+                            <span>${w.word}</span>
+                            <button onclick="speakWordText('${w.word}')" class="p-1 text-slate-500 hover:text-slate-300 rounded transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                            </button>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-sm font-medium text-slate-300">${w.translation}</td>
+                    <td class="px-6 py-4 text-xs text-slate-400 italic font-mono leading-relaxed">${w.sentence}</td>
+                    <td class="px-6 py-4 text-xs text-right">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeClass}">${badgeText}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('filtered-count').innerText = state.words.length;
+            document.getElementById('total-count').innerText = state.allWords.length;
+        }
+
+        function filterDictionary() {
+            const query = document.getElementById('vocab-search').value.toLowerCase().trim();
+            applyRangeAndSync();
+            if (query !== '') {
+                state.words = state.words.filter(w =>
+                    w.word.toLowerCase().includes(query) ||
+                    w.translation.toLowerCase().includes(query)
+                );
+            }
+            renderDictionary();
+        }
+
+        function syncFlashcardUI() {
+            if (state.words.length === 0) {
+                document.getElementById('fc-word').innerText = "無資料";
+                document.getElementById('fc-translation').innerText = "請更換資料集範圍";
+                document.getElementById('fc-sentence').innerText = "";
+                return;
+            }
+            const current = state.words[state.fcIndex];
+            document.getElementById('fc-current-idx').innerText = state.fcIndex + 1;
+            document.getElementById('fc-total-count').innerText = state.words.length;
+            document.getElementById('fc-word').innerText = current.word;
+            document.getElementById('fc-index').innerText = `No. ${current.id}`;
+            document.getElementById('fc-back-word').innerText = current.word;
+            document.getElementById('fc-translation').innerText = current.translation;
+            document.getElementById('fc-sentence').innerText = `"${current.sentence}"`;
+        }
+
+        function flipCard() {
+            soundEffects.flip();
+            state.fcFlipped = !state.fcFlipped;
+            const inner = document.getElementById('flashcard-inner');
+            if (state.fcFlipped) {
+                inner.classList.add('rotate-y-180');
+            } else {
+                inner.classList.remove('rotate-y-180');
+            }
+        }
+
+        function prevFlashcard() {
+            if (state.words.length === 0) return;
+            state.fcIndex = (state.fcIndex - 1 + state.words.length) % state.words.length;
+            state.fcFlipped = false;
+            document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+            setTimeout(syncFlashcardUI, 150);
+        }
+
+        function nextFlashcard() {
+            if (state.words.length === 0) return;
+            state.fcIndex = (state.fcIndex + 1) % state.words.length;
+            state.fcFlipped = false;
+            document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+            setTimeout(syncFlashcardUI, 150);
+        }
+
+        function shuffleFlashcards() {
+            if (state.words.length === 0) return;
+            soundEffects.click();
+            for (let i = state.words.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [state.words[i], state.words[j]] = [state.words[j], state.words[i]];
+            }
+            state.fcIndex = 0;
+            state.fcFlipped = false;
+            document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+            syncFlashcardUI();
+            showToast("已重新打亂當前卡片序列", "info");
+        }
+
+        function handleFlashcardFeedback(knows, event) {
+            event.stopPropagation();
+            if (state.words.length === 0) return;
+            const current = state.words[state.fcIndex];
+            const currentMastery = state.masteryData[current.id]?.masteryLevel || 0;
+            const currentWrong = state.masteryData[current.id]?.wrongCount || 0;
+
+            if (knows) {
+                state.masteryData[current.id] = {
+                    masteryLevel: Math.min(3, currentMastery + 1),
+                    wrongCount: Math.max(0, currentWrong - 1)
+                };
+                soundEffects.correct();
+                showToast("標記為已熟悉", "success");
+            } else {
+                state.masteryData[current.id] = {
+                    masteryLevel: 0,
+                    wrongCount: currentWrong + 1
+                };
+                soundEffects.wrong();
+                showToast("標記為待加強", "warning");
+            }
+            saveMasteryData();
+            nextFlashcard();
+        }
+
+        function speakCurrentWord(event) {
+            event.stopPropagation();
+            if (state.words.length === 0) return;
+            speakWordText(state.words[state.fcIndex].word);
+        }
+
+        function generateQuizQuestion() {
+            if (state.words.length < 4) {
+                document.getElementById('quiz-options').innerHTML = '<div class="text-slate-500 text-sm text-center py-4">目前所選範圍的單字過少（需大於4個），無法生成選擇題。</div>';
+                return;
+            }
+            state.quizAnswered = false;
+            document.getElementById('quiz-next-btn').disabled = true;
+            document.getElementById('quiz-next-btn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            const targetIndex = Math.floor(Math.random() * state.words.length);
+            state.quizCurrent = state.words[targetIndex];
+            const originalSentence = state.quizCurrent.sentence;
+            const regex = new RegExp(`\\b${state.quizCurrent.word}\\b`, 'gi');
+            const clozeSentence = originalSentence.replace(regex, "_______");
+            document.getElementById('quiz-sentence').innerText = `"${clozeSentence}"`;
+            document.getElementById('quiz-target-translation').innerText = state.quizCurrent.translation;
+
+            let options = [state.quizCurrent];
+            while (options.length < 4) {
+                const randomWord = state.allWords[Math.floor(Math.random() * state.allWords.length)];
+                if (!options.find(o => o.id === randomWord.id)) {
+                    options.push(randomWord);
+                }
+            }
+            options.sort(() => Math.random() - 0.5);
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left px-5 py-4 bg-slate-950 border border-slate-800 rounded-xl hover:border-slate-700 hover:bg-slate-900 transition flex justify-between items-center group option-node";
+                btn.onclick = () => submitQuizAnswer(opt.id, btn);
+                btn.innerHTML = `
+                    <div class="flex items-center space-x-4">
+                        <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-800 group-hover:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-400 font-mono">${String.fromCharCode(65 + index)}</span>
+                        <span class="font-bold text-white tracking-wide">${opt.word}</span>
+                    </div>
+                    <span class="text-xs text-slate-500 font-medium group-hover:text-slate-400 transition">點選</span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+
+            const progress = (state.quizStats.total % 10) * 10;
+            document.getElementById('quiz-progress-bar').style.width = `${progress}%`;
+        }
+
+        function submitQuizAnswer(selectedId, elementNode) {
+            if (state.quizAnswered) return;
+            state.quizAnswered = true;
+            state.quizStats.total++;
+            const isCorrect = (selectedId === state.quizCurrent.id);
+            const currentMastery = state.masteryData[state.quizCurrent.id]?.masteryLevel || 0;
+            const currentWrong = state.masteryData[state.quizCurrent.id]?.wrongCount || 0;
+            const allOptions = document.querySelectorAll('.option-node');
+            allOptions.forEach(opt => opt.onclick = null);
+
+            if (isCorrect) {
+                soundEffects.correct();
+                state.quizStats.correct++;
+                state.quizStats.streak++;
+                elementNode.classList.replace('border-slate-800', 'border-emerald-500/80');
+                elementNode.classList.add('bg-emerald-950/20');
+                elementNode.querySelector('div span:first-child').className = "w-7 h-7 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center text-xs font-bold";
+                state.masteryData[state.quizCurrent.id] = {
+                    masteryLevel: Math.min(3, currentMastery + 1),
+                    wrongCount: Math.max(0, currentWrong - 1)
+                };
+            } else {
+                soundEffects.wrong();
+                state.quizStats.streak = 0;
+                elementNode.classList.replace('border-slate-800', 'border-rose-500/80');
+                elementNode.classList.add('bg-rose-950/20');
+                elementNode.querySelector('div span:first-child').className = "w-7 h-7 rounded-lg bg-rose-500 text-slate-950 flex items-center justify-center text-xs font-bold";
+                state.masteryData[state.quizCurrent.id] = {
+                    masteryLevel: 0,
+                    wrongCount: currentWrong + 1
+                };
+            }
+
+            saveMasteryData();
+            const acc = Math.round((state.quizStats.correct / state.quizStats.total) * 100);
+            document.getElementById('quiz-accuracy').innerText = `${acc}%`;
+            document.getElementById('quiz-streak').innerText = state.quizStats.streak;
+            document.getElementById('quiz-count').innerText = state.quizStats.total;
+
+            const nextBtn = document.getElementById('quiz-next-btn');
+            nextBtn.disabled = false;
+            nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            nextBtn.classList.replace('bg-slate-800', 'bg-teal-500');
+            nextBtn.classList.replace('text-slate-300', 'text-slate-950');
+        }
+
+        function nextQuizQuestion() {
+            if (!state.quizAnswered) return;
+            const nextBtn = document.getElementById('quiz-next-btn');
+            nextBtn.classList.replace('bg-teal-500', 'bg-slate-800');
+            nextBtn.classList.replace('text-slate-950', 'text-slate-300');
+            generateQuizQuestion();
+        }
+
+        function speakQuizWord() {
+            if (state.quizCurrent) {
+                speakWordText(state.quizCurrent.word);
+            }
+        }
+
+        function generateSpellingQuestion() {
+            if (state.words.length === 0) {
+                document.getElementById('spelling-cloze').innerText = "無可用數據";
+                return;
+            }
+            state.spellingCurrent = state.words[Math.floor(Math.random() * state.words.length)];
+            state.spellingHintLevel = 0;
+            document.getElementById('spelling-translation').innerText = state.spellingCurrent.translation;
+            const originalSentence = state.spellingCurrent.sentence;
+            const regex = new RegExp(`\\b${state.spellingCurrent.word}\\b`, 'gi');
+            const placeholder = "_______";
+            document.getElementById('spelling-cloze').innerHTML = `"${originalSentence.replace(regex, `<span class="text-teal-400 font-semibold underline underline-offset-4">${placeholder}</span>`)}"`;
+
+            const inputField = document.getElementById('spelling-input');
+            inputField.value = '';
+            inputField.className = "w-full bg-slate-950 border-2 border-slate-800 rounded-xl px-4 py-3.5 text-center text-lg font-bold tracking-widest uppercase focus:outline-none focus:border-teal-500 text-white placeholder:text-slate-700 placeholder:tracking-normal placeholder:font-medium";
+            const feedback = document.getElementById('spelling-feedback');
+            feedback.className = "text-center text-sm font-semibold h-5 transition-opacity duration-200 opacity-0";
+
+            const lengthIndicator = document.getElementById('spelling-letter-indicator');
+            lengthIndicator.innerHTML = '';
+            for (let i = 0; i < state.spellingCurrent.word.length; i++) {
+                const indicator = document.createElement('div');
+                indicator.className = "w-3 h-3 rounded-full bg-slate-800 border border-slate-700";
+                lengthIndicator.appendChild(indicator);
+            }
+            buildLetterPool();
+        }
+
+        function buildLetterPool() {
+            const pool = document.getElementById('letter-scramble-pool');
+            pool.innerHTML = '';
+            const wordLetters = state.spellingCurrent.word.toUpperCase().split('');
+            const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            while (wordLetters.length < Math.max(state.spellingCurrent.word.length + 3, 10)) {
+                wordLetters.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
+            }
+            wordLetters.sort(() => Math.random() - 0.5);
+            wordLetters.forEach(char => {
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    soundEffects.click();
+                    const input = document.getElementById('spelling-input');
+                    input.value += char;
+                    input.focus();
+                };
+                btn.className = "w-10 h-10 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 rounded-lg text-sm font-bold text-slate-200 flex items-center justify-center transition";
+                btn.innerText = char;
+                pool.appendChild(btn);
+            });
+        }
+
+        function handleSpellingKeydown(event) {
+            if (event.key === 'Enter') {
+                submitSpelling();
+            }
+        }
+
+        function submitSpelling() {
+            const inputField = document.getElementById('spelling-input');
+            const answer = inputField.value.trim().toLowerCase();
+            const correctWord = state.spellingCurrent.word.toLowerCase();
+            state.spellingStats.total++;
+            const isCorrect = (answer === correctWord);
+            const feedback = document.getElementById('spelling-feedback');
+            const currentMastery = state.masteryData[state.spellingCurrent.id]?.masteryLevel || 0;
+            const currentWrong = state.masteryData[state.spellingCurrent.id]?.wrongCount || 0;
+
+            if (isCorrect) {
+                soundEffects.correct();
+                state.spellingStats.correct++;
+                feedback.innerText = "✓ 拼寫完全正確！";
+                feedback.className = "text-center text-sm font-bold text-emerald-400 h-5 opacity-100";
+                inputField.className = "w-full bg-emerald-950/20 border-2 border-emerald-500 rounded-xl px-4 py-3.5 text-center text-lg font-bold tracking-widest uppercase focus:outline-none text-emerald-400";
+                state.masteryData[state.spellingCurrent.id] = {
+                    masteryLevel: Math.min(3, currentMastery + 1),
+                    wrongCount: Math.max(0, currentWrong - 1)
+                };
+                saveMasteryData();
+                setTimeout(generateSpellingQuestion, 1500);
+            } else {
+                soundEffects.wrong();
+                feedback.innerText = "✗ 拼寫錯誤，請再試一次";
+                feedback.className = "text-center text-sm font-bold text-rose-400 h-5 opacity-100";
+                inputField.className = "w-full bg-rose-950/20 border-2 border-rose-500 rounded-xl px-4 py-3.5 text-center text-lg font-bold tracking-widest uppercase focus:outline-none text-rose-400 animate-shake";
+                state.masteryData[state.spellingCurrent.id] = {
+                    masteryLevel: 0,
+                    wrongCount: currentWrong + 1
+                };
+                saveMasteryData();
+            }
+
+            const acc = Math.round((state.spellingStats.correct / state.spellingStats.total) * 100);
+            document.getElementById('spelling-accuracy').innerText = `${acc}%`;
+            document.getElementById('spelling-attempts').innerText = state.spellingStats.total;
+        }
+
+        function revealSpellingHint() {
+            soundEffects.click();
+            const word = state.spellingCurrent.word;
+            if (state.spellingHintLevel === 0) {
+                showToast(`字首提示: "${word[0].toUpperCase()}"`, "info");
+                state.spellingHintLevel++;
+            } else if (state.spellingHintLevel === 1) {
+                showToast(`首尾提示: "${word[0].toUpperCase()} ... ${word[word.length - 1].toUpperCase()}"`, "info");
+                state.spellingHintLevel++;
+            } else {
+                document.getElementById('spelling-input').value = word.toUpperCase();
+                showToast("已自動填入單字", "info");
+            }
+        }
+
+        function speakSpellingWord() {
+            if (state.spellingCurrent) {
+                speakWordText(state.spellingCurrent.word);
+            }
+        }
+
+        function updateAnalyticsUI() {
+            const masteryArray = Object.values(state.masteryData);
+            const learnedCount = masteryArray.filter(item => item.masteryLevel > 0).length;
+            document.getElementById('analytics-total-learned').innerHTML = `${learnedCount} <span class="text-xs text-slate-500">/ 100</span>`;
+            document.getElementById('analytics-total-learned-bar').style.width = `${learnedCount}%`;
+            const perfectCount = masteryArray.filter(item => item.masteryLevel === 3).length;
+            document.getElementById('analytics-perfect').innerText = perfectCount;
+            const weakCount = masteryArray.filter(item => item.wrongCount > 0).length;
+            document.getElementById('analytics-weak').innerText = weakCount;
+
+            const level3 = masteryArray.filter(item => item.masteryLevel === 3).length;
+            const level2 = masteryArray.filter(item => item.masteryLevel === 2).length;
+            const level1 = masteryArray.filter(item => item.masteryLevel === 1).length;
+            const level0 = 100 - level3 - level2 - level1;
+            document.getElementById('dist-level-3').innerText = level3;
+            document.getElementById('dist-level-2').innerText = level2;
+            document.getElementById('dist-level-1').innerText = level1;
+            document.getElementById('dist-level-0').innerText = level0;
+            document.getElementById('dist-level-3-bar').style.width = `${level3}%`;
+            document.getElementById('dist-level-2-bar').style.width = `${level2}%`;
+            document.getElementById('dist-level-1-bar').style.width = `${level1}%`;
+            document.getElementById('dist-level-0-bar').style.width = `${level0}%`;
+
+            const weakContainer = document.getElementById('analytics-weak-list');
+            weakContainer.innerHTML = '';
+            const sortedWeakList = Object.keys(state.masteryData)
+                .map(id => ({ id: Number(id), ...state.masteryData[id] }))
+                .filter(item => item.wrongCount > 0)
+                .sort((a, b) => b.wrongCount - a.wrongCount);
+
+            if (sortedWeakList.length === 0) {
+                weakContainer.innerHTML = '<div class="text-slate-500 text-xs text-center py-8">目前暫無錯誤紀錄，表現優異！</div>';
+            } else {
+                sortedWeakList.forEach(item => {
+                    const wordObj = state.allWords.find(w => w.id === item.id);
+                    if (wordObj) {
+                        const row = document.createElement('div');
+                        row.className = "flex justify-between items-center p-3 bg-slate-950 rounded-lg border border-slate-800/60";
+                        row.innerHTML = `
+                            <div class="flex items-center space-x-3">
+                                <span class="text-xs font-bold text-rose-400 font-mono">No. ${wordObj.id}</span>
+                                <span class="font-bold text-slate-200">${wordObj.word}</span>
+                                <span class="text-xs text-slate-400">${wordObj.translation}</span>
+                            </div>
+                            <span class="text-[11px] font-bold text-rose-400 px-2 py-0.5 rounded-full bg-rose-950/40 border border-rose-900/50">出錯 ${item.wrongCount} 次</span>
+                        `;
+                        weakContainer.appendChild(row);
+                    }
+                });
+            }
+        }
+
+        function bindKeyboardShortcuts() {
+            document.addEventListener('keydown', (e) => {
+                if (state.currentTab === 'flashcard') {
+                    if (e.key === 'ArrowLeft') prevFlashcard();
+                    if (e.key === 'ArrowRight') nextFlashcard();
+                    if (e.key === ' ') {
+                        e.preventDefault();
+                        flipCard();
+                    }
+                }
+            });
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const messageEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+            messageEl.innerText = message;
+
+            if (type === 'success') {
+                toast.className = "fixed bottom-5 right-5 z-50 transform translate-y-0 opacity-100 bg-slate-900 border-2 border-emerald-500/60 text-emerald-400 px-4 py-3 rounded-lg shadow-2xl flex items-center space-x-3 transition-all duration-300";
+                iconEl.innerHTML = `<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else if (type === 'warning') {
+                toast.className = "fixed bottom-5 right-5 z-50 transform translate-y-0 opacity-100 bg-slate-900 border-2 border-rose-500/60 text-rose-400 px-4 py-3 rounded-lg shadow-2xl flex items-center space-x-3 transition-all duration-300";
+                iconEl.innerHTML = `<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+            } else {
+                toast.className = "fixed bottom-5 right-5 z-50 transform translate-y-0 opacity-100 bg-slate-900 border-2 border-slate-700 text-slate-100 px-4 py-3 rounded-lg shadow-2xl flex items-center space-x-3 transition-all duration-300";
+                iconEl.innerHTML = `<svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+
+            setTimeout(() => {
+                toast.className = "fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 pointer-events-none transition-all duration-300 bg-slate-800 border border-slate-700 text-slate-100 px-4 py-3 rounded-lg shadow-2xl flex items-center space-x-3";
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
